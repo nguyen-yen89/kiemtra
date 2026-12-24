@@ -1,0 +1,109 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="style.css"><link rel="manifest" href="app-hs.json"><link rel="apple-touch-icon" href="icon-hs-192.png"><title>Kiểm tra tại lớp</title></head><body><h1>Kiểm tra tại lớp</h1><main id="app"></main><script src="config.js"></script><script src="chung.js"></script><script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+<script>
+const app=$('app'),KEY='kt4';
+let T=null;try{T=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(T))}catch(e){}};
+const mix=n=>{const a=[...Array(n).keys()];for(let i=n-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+async function online(){
+  if(!navigator.onLine)return false;
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),4000);
+  try{await fetch(API_URL+'?p='+Date.now(),{mode:'no-cors',cache:'no-store',signal:c.signal});return true}
+  catch(e){return false}finally{clearTimeout(t)}
+}
+function oNhap(i){
+  const c=T.de[i],v=T.chon[i];
+  if(c.t==='tl')return '<input type="text" inputmode="text" name="'+i+'" placeholder="Nhập đáp án" value="'+esc(v||'')+'">';
+  if(c.t==='ds')return T.lc[i].map((j,n)=>'<p>'+'abcd'[n]+') '+esc(c.o[j])+'</p>'+[1,0].map(x=>'<label><input type="radio" name="'+i+'_'+j+'" value="'+x+'"'+(v&&v[j]===x?' checked':'')+'>'+(x?'Đúng':'Sai')+'</label>').join('')).join('');
+  return T.lc[i].map((j,n)=>'<label><input type="radio" name="'+i+'" value="'+j+'"'+(v===j?' checked':'')+'>'+'ABCD'[n]+'. '+esc(c.o[j])+'</label>').join('');
+}
+// Điểm mỗi phần được quy về thang 10, khớp với cách chấm
+function tenPhan(t){
+  const d=T.diem||{mc:0.25,ds:1,tl:0.5},loai=c=>c.t||'mc';
+  const co=['mc','ds','tl'].filter(x=>T.de.some(c=>loai(c)===x)),n=T.de.filter(c=>loai(c)===t).length;
+  const tong=T.de.reduce((s,c)=>s+d[loai(c)],0);
+  const diem=Math.round(n*d[t]/tong*1000)/100;
+  return 'PHẦN '+['I','II','III'][co.indexOf(t)]+': '+{mc:'TRẮC NGHIỆM',ds:'ĐÚNG SAI',tl:'TRẢ LỜI NGẮN'}[t]+' ('+String(diem).replace('.',',')+' điểm / '+n+' câu)';
+}
+function ghiNhan(e){
+  if(!T||T.pha!=='lam'||!e.target.name)return;
+  const [i,j]=e.target.name.split('_'),x=e.target.value;
+  if(j!==undefined)(T.chon[i]=T.chon[i]||{})[j]=+x;
+  else T.chon[i]=e.target.type==='radio'?+x:x;
+  save();
+}
+function render(){
+  if(!T){
+    app.innerHTML='<input id="ma" inputmode="numeric" placeholder="Mã kì kiểm tra"><button id="tim">Tiếp tục</button><div id="chon"></div><p id="msg" class="warn"></p>';
+    $('tim').onclick=async()=>{
+      const ma=$('ma').value.trim(),r=await goi({a:'maKy',ma});
+      $('msg').textContent=r.loi||'';if(r.loi)return;
+      $('chon').innerHTML='<p>'+esc(r.ten)+', lớp '+esc(r.lop)+'</p><select id="hs"><option value="">Chọn họ tên</option>'+r.hs.map(h=>'<option>'+esc(h)+'</option>').join('')+'</select><button id="vao">Đăng nhập</button>';
+      $('vao').onclick=async()=>{
+        const ten=$('hs').value;if(!ten)return;
+        const id=Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+        $('vao').disabled=true;
+        const d=await goi({a:'vao',ma,ten,id});
+        if(d.loi){$('vao').disabled=false;return $('msg').textContent=d.loi}
+        T={id,ten,bai:r.ten,phut:d.phut,diem:d.diem,v:d.v,moKhoa:d.moKhoa,maxRoi:d.maxRoi,khoaRoi:d.khoaRoi,dongNop:d.dongNop,de:d.de,pha:'cho',chon:{},roi:0,thuTu:['mc','ds','tl'].flatMap(t=>{const g=d.de.map((c,i)=>i).filter(i=>(d.de[i].t||'mc')===t);return mix(g.length).map(x=>g[x])}),lc:d.de.map(c=>c.t==='ds'&&!d.troY?[...c.o.keys()]:mix(c.o.length))};save();render();
+      };
+    };
+  }else if(T.pha==='cho'){
+    app.innerHTML='<h2>'+esc(T.bai)+'</h2><p>'+esc(T.ten)+', đề đã tải. Bật <b>chế độ máy bay</b>, tắt Wi-Fi rồi bấm bắt đầu. Không tải lại trang.</p><p><b>Quy định:</b> rời màn hình '+(T.maxRoi?'đến lần thứ '+T.maxRoi+' thì nộp bài':'không giới hạn số lần')+'; đóng trang '+(T.dongNop?'thì nộp bài':'thì bị khóa')+'.</p>'+(T.v===7?'<p>Phiên bản 7</p>':'<p class="warn">Máy chủ đang chạy Code.gs cũ. Báo giáo viên.</p>')+'<button id="bd">Bắt đầu làm bài</button><p id="msg" class="warn"></p>';
+    $('bd').onclick=async()=>{
+      if(await online())return $('msg').textContent='Điện thoại vẫn còn mạng. Hãy tắt Wi-Fi và 4G.';
+      T.pha='lam';giuSang();if(T.phut){T.con=T.phut*60000;T.het=Date.now()+T.con}save();render();
+    };
+  }else if(T.pha==='lam'&&T.khoa){
+    app.innerHTML='<h2 class="warn">Bài tạm khóa do rời màn hình hoặc mở lại trang</h2><p>Giữ nguyên chế độ máy bay và gọi giáo viên. Thời gian làm bài vẫn đang tính.</p><input id="mk" inputmode="numeric" placeholder="Mã mở khóa"><button id="mo">Làm tiếp</button><p id="msg" class="warn"></p>';
+    $('mo').onclick=async()=>{
+      if($('mk').value.trim()!==T.moKhoa)return $('msg').textContent='Mã mở khóa chưa đúng.';
+      if(await online())return $('msg').textContent='Hãy tắt Wi-Fi và 4G.';
+      T.khoa=false;giuSang();save();render();
+    };
+  }else if(T.pha==='lam'){
+    app.innerHTML='<p id="gio" style="position:sticky;top:0;background:#fff3cd;padding:.5rem;font-weight:700"></p><p class="warn">Bật mạng lúc này sẽ bị khóa và nộp bài.</p><p id="canh" class="warn"></p>'+T.thuTu.map((i,n)=>(n&&(T.de[i].t||'mc')===(T.de[T.thuTu[n-1]].t||'mc')?'':'<h3>'+tenPhan(T.de[i].t||'mc')+'</h3>')+'<fieldset><p><b>Câu '+(n+1)+'.</b> '+esc(T.de[i].q)+'</p>'+oNhap(i)+'</fieldset>').join('')+'<button id="kt">Kết thúc bài</button>';
+    app.onchange=app.oninput=ghiNhan;
+    let hoi=false;$('kt').onclick=()=>{if(!hoi){hoi=true;$('kt').textContent='Bấm lần nữa để khóa bài';return}xong('Hợp lệ')};
+    toan(app);dongHo();
+  }else{
+    app.innerHTML='<h2>'+(T.tt==='Hợp lệ'?'Bài đã khóa':T.tt==='Hết giờ'?'Hết giờ, bài đã khóa':'Bài bị khóa. '+esc(T.tt))+'</h2><p>'+esc(T.ten)+'</p><p>'+(T.daGui?'Đã nộp cho giáo viên.</p><button id="lai">Vào bài kiểm tra khác</button>':'Bật mạng và giữ trang này mở để nộp bài.</p>');
+    if($('lai'))$('lai').onclick=()=>{localStorage.removeItem(KEY);T=null;render()};
+  }
+}
+// Giữ màn hình không tự tắt khi đang làm bài (nếu máy hỗ trợ)
+function giuSang(){if(navigator.wakeLock&&T&&T.pha==='lam')navigator.wakeLock.request('screen').catch(()=>{})}
+function xong(tt){if(T.pha!=='lam')return;T.pha='xong';T.tt=tt;save();render();gui()}
+let dang=false;
+async function gui(){
+  if(dang||!T||T.pha!=='xong'||T.daGui||!await online())return;
+  dang=true;
+  const r=await goi({a:'nop',id:T.id,chon:T.chon,roi:T.roi,moLai:T.moLai||0,tt:T.tt});
+  if(r.ok){T.daGui=true;save();render()}
+  dang=false;
+}
+// Lấy mốc ít thời gian hơn để chỉnh lùi đồng hồ điện thoại không được thêm giờ
+let truoc=performance.now();
+function dongHo(){
+  const nay=performance.now(),qua=nay-truoc;truoc=nay;
+  if(!T||T.pha!=='lam'||!T.phut)return;
+  T.con=Math.max(0,Math.min(T.het-Date.now(),T.con-qua));save();
+  const g=Math.ceil(T.con/1000),el=$('gio');
+  if(el)el.textContent='Còn lại '+Math.floor(g/60)+':'+String(g%60).padStart(2,'0');
+  if(!g)xong('Hết giờ');
+}
+setInterval(dongHo,1000);
+async function kiemTra(){dongHo();if(T&&T.pha==='lam'){if(await online())xong('VI PHẠM: bật mạng')}else gui()}
+addEventListener('online',kiemTra);setInterval(kiemTra,3000);
+document.addEventListener('visibilitychange',()=>{if(T&&T.pha==='lam'&&document.hidden){
+  T.roi++;save();
+  if(T.maxRoi&&T.roi>=T.maxRoi)return xong('VI PHẠM: rời màn hình');
+  if(T.moKhoa&&T.khoaRoi!==false){T.khoa=true;save();render()}
+  else if($('canh'))$('canh').textContent='Bạn đã rời màn hình '+T.roi+(T.maxRoi?'/'+T.maxRoi:'')+' lần.';
+}else{giuSang();kiemTra()}});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+// Trang được tải lại giữa chừng thì khóa, chờ giáo viên mở
+const moLaiTrang=T&&T.pha==='lam';
+if(moLaiTrang){T.moLai=(T.moLai||0)+1;if(T.moKhoa)T.khoa=true;save()}
+if(moLaiTrang&&T.dongNop)xong('VI PHẠM: đóng trang');else render();
+kiemTra();
+</script></body></html>
