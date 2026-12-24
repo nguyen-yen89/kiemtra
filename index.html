@@ -13,8 +13,8 @@ async function online(){
 function oNhap(i){
   const c=T.de[i],v=T.chon[i];
   if(c.t==='tl')return '<input type="text" inputmode="text" name="'+i+'" placeholder="Nhập đáp án" value="'+esc(v||'')+'">';
-  if(c.t==='ds')return T.lc[i].map((j,n)=>'<p>'+'abcd'[n]+') '+esc(c.o[j])+'</p>'+[1,0].map(x=>'<label><input type="radio" name="'+i+'_'+j+'" value="'+x+'"'+(v&&v[j]===x?' checked':'')+'>'+(x?'Đúng':'Sai')+'</label>').join('')).join('');
-  return T.lc[i].map((j,n)=>'<label><input type="radio" name="'+i+'" value="'+j+'"'+(v===j?' checked':'')+'>'+'ABCD'[n]+'. '+esc(c.o[j])+'</label>').join('');
+  if(c.t==='ds')return T.lc[i].map((j,n)=>'<p>'+'abcd'[n]+') '+hien(c.o[j])+'</p>'+[1,0].map(x=>'<label><input type="radio" name="'+i+'_'+j+'" value="'+x+'"'+(v&&v[j]===x?' checked':'')+'>'+(x?'Đúng':'Sai')+'</label>').join('')).join('');
+  return T.lc[i].map((j,n)=>'<label><input type="radio" name="'+i+'" value="'+j+'"'+(v===j?' checked':'')+'>'+'ABCD'[n]+'. '+hien(c.o[j])+'</label>').join('');
 }
 // Điểm mỗi phần được quy về thang 10, khớp với cách chấm
 function tenPhan(t){
@@ -25,22 +25,23 @@ function tenPhan(t){
 }
 async function xemBai(){
   const r=await goi({a:'xem',id:T.id}),el=$('kq');
+  Object.assign(HINH,r.hinh);
   if(r.loi){el.innerHTML='<p class="warn">'+esc(r.loi)+'</p>';return}
   const so=x=>String(x).replace('.',',');
   let h=r.diem===undefined?'<p>Giáo viên chưa cho xem điểm.</p>':'<h2>Điểm: '+so(r.diem)+' / '+so(r.tong)+'</h2>';
   if(r.nhan)h+='<p>'+esc(r.nhan)+'</p>';
   (r.cau||[]).forEach((c,i)=>{
     const v=r.chon[i];
-    h+='<fieldset><p><b>Câu '+(i+1)+'.</b> '+esc(c.q)+'</p>';
+    h+='<fieldset><p><b>Câu '+(i+1)+'.</b> '+hien(c.q)+'</p>';
     if(c.t==='tl'){
       const gon=x=>String(x===undefined?'':x).replace(/[$\s]/g,'').replace(',','.').toLowerCase();
       const ok=gon(v)&&(gon(v)===gon(c.k)||Number(gon(v))===Number(gon(c.k)));
       h+='<p class="'+(ok?'dung':'warn')+'">Bạn trả lời: '+esc(v||'(bỏ trống)')+(ok?' ✓':' ✗')+'</p><p>Đáp án: '+esc(c.k)+'</p>';
     }else if(c.t==='ds'){
       const chu=x=>x?'Đúng':'Sai';
-      h+=c.o.map((o,j)=>{const chon=v?v[j]:undefined,ok=chon===(c.k[j]?1:0);return '<p class="'+(ok?'dung':'warn')+'">'+'abcd'[j]+') '+esc(o)+'<br>Bạn chọn: '+(chon===undefined?'(bỏ trống)':chu(chon))+' · Đáp án: '+chu(c.k[j])+(ok?' ✓':' ✗')+'</p>'}).join('');
+      h+=c.o.map((o,j)=>{const chon=v?v[j]:undefined,ok=chon===(c.k[j]?1:0);return '<p class="'+(ok?'dung':'warn')+'">'+'abcd'[j]+') '+hien(o)+'<br>Bạn chọn: '+(chon===undefined?'(bỏ trống)':chu(chon))+' · Đáp án: '+chu(c.k[j])+(ok?' ✓':' ✗')+'</p>'}).join('');
     }else{
-      h+=c.o.map((o,j)=>'<div class="'+(j===c.k?'dung':j===v?'warn':'')+'">'+'ABCD'[j]+'. '+esc(o)+(j===v?' ← bạn chọn':'')+(j===c.k?' ✓':'')+'</div>').join('')+(v===undefined?'<p class="warn">Bạn bỏ trống câu này.</p>':'');
+      h+=c.o.map((o,j)=>'<div class="'+(j===c.k?'dung':j===v?'warn':'')+'">'+'ABCD'[j]+'. '+hien(o)+(j===v?' ← bạn chọn':'')+(j===c.k?' ✓':'')+'</div>').join('')+(v===undefined?'<p class="warn">Bạn bỏ trống câu này.</p>':'');
     }
     h+='</fieldset>';
   });
@@ -54,6 +55,7 @@ function ghiNhan(e){
   save();
 }
 function render(){
+  if(T&&T.hinh)HINH=T.hinh;
   if(!T){
     app.innerHTML='<input id="ma" inputmode="numeric" placeholder="Mã kì kiểm tra"><button id="tim">Tiếp tục</button><div id="chon"></div><p id="msg" class="warn"></p>';
     $('tim').onclick=async()=>{
@@ -66,11 +68,11 @@ function render(){
         $('vao').disabled=true;
         const d=await goi({a:'vao',ma,ten,id});
         if(d.loi){$('vao').disabled=false;return $('msg').textContent=d.loi}
-        T={id,ten,bai:r.ten,phut:d.phut,diem:d.diem,v:d.v,moKhoa:d.moKhoa,maxRoi:d.maxRoi,khoaRoi:d.khoaRoi,dongNop:d.dongNop,de:d.de,pha:'cho',chon:{},roi:0,thuTu:['mc','ds','tl'].flatMap(t=>{const g=d.de.map((c,i)=>i).filter(i=>(d.de[i].t||'mc')===t);return mix(g.length).map(x=>g[x])}),lc:d.de.map(c=>c.t==='ds'&&!d.troY?[...c.o.keys()]:mix(c.o.length))};save();render();
+        T={id,ten,bai:r.ten,phut:d.phut,diem:d.diem,v:d.v,hinh:d.hinh,moKhoa:d.moKhoa,maxRoi:d.maxRoi,khoaRoi:d.khoaRoi,dongNop:d.dongNop,de:d.de,pha:'cho',chon:{},roi:0,thuTu:['mc','ds','tl'].flatMap(t=>{const g=d.de.map((c,i)=>i).filter(i=>(d.de[i].t||'mc')===t);return mix(g.length).map(x=>g[x])}),lc:d.de.map(c=>c.t==='ds'&&!d.troY?[...c.o.keys()]:mix(c.o.length))};save();render();
       };
     };
   }else if(T.pha==='cho'){
-    app.innerHTML='<h2>'+esc(T.bai)+'</h2><p>'+esc(T.ten)+', đề đã tải. Bật <b>chế độ máy bay</b>, tắt Wi-Fi rồi bấm bắt đầu. Không tải lại trang.</p><p><b>Quy định:</b> rời màn hình '+(T.maxRoi?'đến lần thứ '+T.maxRoi+' thì nộp bài':'không giới hạn số lần')+'; đóng trang '+(T.dongNop?'thì nộp bài':'thì bị khóa')+'.</p>'+(T.v===8?'<p>Phiên bản 8</p>':'<p class="warn">Máy chủ đang chạy Code.gs cũ. Báo giáo viên.</p>')+'<button id="bd">Bắt đầu làm bài</button><p id="msg" class="warn"></p>';
+    app.innerHTML='<h2>'+esc(T.bai)+'</h2><p>'+esc(T.ten)+', đề đã tải. Bật <b>chế độ máy bay</b>, tắt Wi-Fi rồi bấm bắt đầu. Không tải lại trang.</p><p><b>Quy định:</b> rời màn hình '+(T.maxRoi?'đến lần thứ '+T.maxRoi+' thì nộp bài':'không giới hạn số lần')+'; đóng trang '+(T.dongNop?'thì nộp bài':'thì bị khóa')+'.</p>'+(T.v===9?'<p>Phiên bản 9</p>':'<p class="warn">Máy chủ đang chạy Code.gs cũ. Báo giáo viên.</p>')+'<button id="bd">Bắt đầu làm bài</button><p id="msg" class="warn"></p>';
     $('bd').onclick=async()=>{
       if(await online())return $('msg').textContent='Điện thoại vẫn còn mạng. Hãy tắt Wi-Fi và 4G.';
       T.pha='lam';giuSang();if(T.phut){T.con=T.phut*60000;T.het=Date.now()+T.con}save();render();
@@ -83,7 +85,7 @@ function render(){
       T.khoa=false;giuSang();save();render();
     };
   }else if(T.pha==='lam'){
-    app.innerHTML='<p id="gio" style="position:sticky;top:0;background:#fff3cd;padding:.5rem;font-weight:700"></p><p class="warn">Bật mạng lúc này sẽ bị khóa và nộp bài.</p><p id="canh" class="warn"></p>'+T.thuTu.map((i,n)=>(n&&(T.de[i].t||'mc')===(T.de[T.thuTu[n-1]].t||'mc')?'':'<h3>'+tenPhan(T.de[i].t||'mc')+'</h3>')+'<fieldset><p><b>Câu '+(n+1)+'.</b> '+esc(T.de[i].q)+'</p>'+oNhap(i)+'</fieldset>').join('')+'<button id="kt">Kết thúc bài</button>';
+    app.innerHTML='<p id="gio" style="position:sticky;top:0;background:#fff3cd;padding:.5rem;font-weight:700"></p><p class="warn">Bật mạng lúc này sẽ bị khóa và nộp bài.</p><p id="canh" class="warn"></p>'+T.thuTu.map((i,n)=>(n&&(T.de[i].t||'mc')===(T.de[T.thuTu[n-1]].t||'mc')?'':'<h3>'+tenPhan(T.de[i].t||'mc')+'</h3>')+'<fieldset><p><b>Câu '+(n+1)+'.</b> '+hien(T.de[i].q)+'</p>'+oNhap(i)+'</fieldset>').join('')+'<button id="kt">Kết thúc bài</button>';
     app.onchange=app.oninput=ghiNhan;
     let hoi=false;$('kt').onclick=()=>{if(!hoi){hoi=true;$('kt').textContent='Bấm lần nữa để khóa bài';return}xong('Hợp lệ')};
     toan(app);dongHo();

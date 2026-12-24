@@ -14,3 +14,6 @@ addEventListener('beforeinstallprompt',e=>{
   b.onclick=()=>{e.prompt();b.remove()};
   document.querySelector('h1').after(b);
 });
+// Hình vẽ: trong đề ghi [hinh:mã], dữ liệu ảnh nằm trong HINH
+let HINH={};
+const hien=t=>esc(t).replace(/\[hinh:(\w+)\]/g,(m,id)=>HINH[id]?'<img alt="Hình vẽ" style="display:block;max-width:100%" src="'+esc(HINH[id])+'">':'<b class="warn">[thiếu hình]</b>');
