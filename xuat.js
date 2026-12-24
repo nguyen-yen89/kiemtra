@@ -41,19 +41,21 @@ function thongKe(cau,bais){
   });
   return dong;
 }
-function veBieuDo(diem){
-  const nhom=Array(10).fill(0);diem.forEach(d=>nhom[Math.min(9,Math.floor(d))]++);
+function veBieuDo(diem,tong){
+  const buoc=tong/10,so=v=>String(Math.round(v*100)/100);
+  const nhom=Array(10).fill(0);diem.forEach(d=>nhom[Math.max(0,Math.min(9,Math.floor(d/buoc+1e-9)))]++);
   const cv=document.createElement('canvas');cv.width=800;cv.height=400;
   const g=cv.getContext('2d'),max=Math.max(1,...nhom);
   g.fillStyle='#fff';g.fillRect(0,0,800,400);g.fillStyle='#12302a';g.textAlign='center';g.font='20px sans-serif';
   g.fillText('Phổ điểm (số học sinh theo khoảng điểm)',400,28);g.font='15px sans-serif';
-  nhom.forEach((n,i)=>{const x=30+i*75,h=n/max*290;g.fillStyle='#0b6b57';g.fillRect(x+8,350-h,59,h);g.fillStyle='#12302a';g.fillText(n,x+37,342-h);g.fillText(i+'–'+(i+1),x+37,375)});
+  nhom.forEach((n,i)=>{const x=30+i*75,h=n/max*290;g.fillStyle='#0b6b57';g.fillRect(x+8,350-h,59,h);g.fillStyle='#12302a';g.fillText(n,x+37,342-h);g.fillText(so(i*buoc)+'–'+so((i+1)*buoc),x+37,375)});
   return cv.toDataURL('image/png');
 }
 async function taiBangDiem(k,r){
+  const d=k.diem||{mc:0.25,ds:1,tl:0.5},tong=Math.round(r.cau.reduce((s,c)=>s+d[c.t||'mc'],0)*100)/100;
   const wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('BangDiem',{pageSetup:{paperSize:9,fitToPage:true,fitToHeight:0}});
   tieuDe(ws,'BẢNG ĐIỂM KÌ KIỂM TRA '+k.ten.toUpperCase(),6);tieuDe(ws,'Lớp '+k.lop,6);
-  bang(ws,['STT','Họ và tên','Trạng thái','Điểm','Rời màn hình','Mở lại trang'],r.ds.map((x,i)=>[i+1,x.ten,x.tt,x.diem,x.roi,x.moLai]));
+  bang(ws,['STT','Họ và tên','Trạng thái','Điểm / '+tong,'Rời màn hình','Mở lại trang'],r.ds.map((x,i)=>[i+1,x.ten,x.tt,x.diem,x.roi,x.moLai]));
   [7,32,24,9,15,15].forEach((w,i)=>ws.getColumn(i+1).width=w);
   const nop=r.ds.filter(x=>x.chon),t=wb.addWorksheet('ThongKeCau');
   tieuDe(t,'THỐNG KÊ CÂU HỎI ('+nop.length+' bài đã nộp)',6);
@@ -63,6 +65,6 @@ async function taiBangDiem(k,r){
   t.eachRow((row,n)=>{if(n>2&&row.getCell(6).value>=0.5)row.eachCell(c=>{c.fill=toMau('FFFFB3AD');c.font={bold:true,color:{argb:'FF9C0006'}}})});
   t.addRow(['Tô đỏ: từ 50% số bài nộp trở lên làm sai hoặc bỏ trống.']);
   const b=wb.addWorksheet('BieuDo');
-  b.addImage(wb.addImage({base64:veBieuDo(nop.map(x=>x.diem)),extension:'png'}),{tl:{col:0,row:0},ext:{width:800,height:400}});
+  b.addImage(wb.addImage({base64:veBieuDo(nop.map(x=>x.diem),tong),extension:'png'}),{tl:{col:0,row:0},ext:{width:800,height:400}});
   await luuFile(wb,'bang_diem_'+k.ma+'.xlsx');
 }

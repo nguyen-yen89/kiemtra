@@ -20,9 +20,31 @@ function oNhap(i){
 function tenPhan(t){
   const d=T.diem||{mc:0.25,ds:1,tl:0.5},loai=c=>c.t||'mc';
   const co=['mc','ds','tl'].filter(x=>T.de.some(c=>loai(c)===x)),n=T.de.filter(c=>loai(c)===t).length;
-  const tong=T.de.reduce((s,c)=>s+d[loai(c)],0);
-  const diem=Math.round(n*d[t]/tong*1000)/100;
+  const diem=Math.round(n*d[t]*100)/100;
   return 'PHẦN '+['I','II','III'][co.indexOf(t)]+': '+{mc:'TRẮC NGHIỆM',ds:'ĐÚNG SAI',tl:'TRẢ LỜI NGẮN'}[t]+' ('+String(diem).replace('.',',')+' điểm / '+n+' câu)';
+}
+async function xemBai(){
+  const r=await goi({a:'xem',id:T.id}),el=$('kq');
+  if(r.loi){el.innerHTML='<p class="warn">'+esc(r.loi)+'</p>';return}
+  const so=x=>String(x).replace('.',',');
+  let h=r.diem===undefined?'<p>Giáo viên chưa cho xem điểm.</p>':'<h2>Điểm: '+so(r.diem)+' / '+so(r.tong)+'</h2>';
+  if(r.nhan)h+='<p>'+esc(r.nhan)+'</p>';
+  (r.cau||[]).forEach((c,i)=>{
+    const v=r.chon[i];
+    h+='<fieldset><p><b>Câu '+(i+1)+'.</b> '+esc(c.q)+'</p>';
+    if(c.t==='tl'){
+      const gon=x=>String(x===undefined?'':x).replace(/[$\s]/g,'').replace(',','.').toLowerCase();
+      const ok=gon(v)&&(gon(v)===gon(c.k)||Number(gon(v))===Number(gon(c.k)));
+      h+='<p class="'+(ok?'dung':'warn')+'">Bạn trả lời: '+esc(v||'(bỏ trống)')+(ok?' ✓':' ✗')+'</p><p>Đáp án: '+esc(c.k)+'</p>';
+    }else if(c.t==='ds'){
+      const chu=x=>x?'Đúng':'Sai';
+      h+=c.o.map((o,j)=>{const chon=v?v[j]:undefined,ok=chon===(c.k[j]?1:0);return '<p class="'+(ok?'dung':'warn')+'">'+'abcd'[j]+') '+esc(o)+'<br>Bạn chọn: '+(chon===undefined?'(bỏ trống)':chu(chon))+' · Đáp án: '+chu(c.k[j])+(ok?' ✓':' ✗')+'</p>'}).join('');
+    }else{
+      h+=c.o.map((o,j)=>'<div class="'+(j===c.k?'dung':j===v?'warn':'')+'">'+'ABCD'[j]+'. '+esc(o)+(j===v?' ← bạn chọn':'')+(j===c.k?' ✓':'')+'</div>').join('')+(v===undefined?'<p class="warn">Bạn bỏ trống câu này.</p>':'');
+    }
+    h+='</fieldset>';
+  });
+  el.innerHTML=h;toan(el);
 }
 function ghiNhan(e){
   if(!T||T.pha!=='lam'||!e.target.name)return;
@@ -48,7 +70,7 @@ function render(){
       };
     };
   }else if(T.pha==='cho'){
-    app.innerHTML='<h2>'+esc(T.bai)+'</h2><p>'+esc(T.ten)+', đề đã tải. Bật <b>chế độ máy bay</b>, tắt Wi-Fi rồi bấm bắt đầu. Không tải lại trang.</p><p><b>Quy định:</b> rời màn hình '+(T.maxRoi?'đến lần thứ '+T.maxRoi+' thì nộp bài':'không giới hạn số lần')+'; đóng trang '+(T.dongNop?'thì nộp bài':'thì bị khóa')+'.</p>'+(T.v===7?'<p>Phiên bản 7</p>':'<p class="warn">Máy chủ đang chạy Code.gs cũ. Báo giáo viên.</p>')+'<button id="bd">Bắt đầu làm bài</button><p id="msg" class="warn"></p>';
+    app.innerHTML='<h2>'+esc(T.bai)+'</h2><p>'+esc(T.ten)+', đề đã tải. Bật <b>chế độ máy bay</b>, tắt Wi-Fi rồi bấm bắt đầu. Không tải lại trang.</p><p><b>Quy định:</b> rời màn hình '+(T.maxRoi?'đến lần thứ '+T.maxRoi+' thì nộp bài':'không giới hạn số lần')+'; đóng trang '+(T.dongNop?'thì nộp bài':'thì bị khóa')+'.</p>'+(T.v===8?'<p>Phiên bản 8</p>':'<p class="warn">Máy chủ đang chạy Code.gs cũ. Báo giáo viên.</p>')+'<button id="bd">Bắt đầu làm bài</button><p id="msg" class="warn"></p>';
     $('bd').onclick=async()=>{
       if(await online())return $('msg').textContent='Điện thoại vẫn còn mạng. Hãy tắt Wi-Fi và 4G.';
       T.pha='lam';giuSang();if(T.phut){T.con=T.phut*60000;T.het=Date.now()+T.con}save();render();
@@ -66,7 +88,8 @@ function render(){
     let hoi=false;$('kt').onclick=()=>{if(!hoi){hoi=true;$('kt').textContent='Bấm lần nữa để khóa bài';return}xong('Hợp lệ')};
     toan(app);dongHo();
   }else{
-    app.innerHTML='<h2>'+(T.tt==='Hợp lệ'?'Bài đã khóa':T.tt==='Hết giờ'?'Hết giờ, bài đã khóa':'Bài bị khóa. '+esc(T.tt))+'</h2><p>'+esc(T.ten)+'</p><p>'+(T.daGui?'Đã nộp cho giáo viên.</p><button id="lai">Vào bài kiểm tra khác</button>':'Bật mạng và giữ trang này mở để nộp bài.</p>');
+    app.innerHTML='<h2>'+(T.tt==='Hợp lệ'?'Bài đã khóa':T.tt==='Hết giờ'?'Hết giờ, bài đã khóa':'Bài bị khóa. '+esc(T.tt))+'</h2><p>'+esc(T.ten)+'</p><p>'+(T.daGui?'Đã nộp cho giáo viên.</p><button id="xem">Xem điểm và bài làm</button><div id="kq"></div><button id="lai">Vào bài kiểm tra khác</button>':'Bật mạng và giữ trang này mở để nộp bài.</p>');
+    if($('xem'))$('xem').onclick=xemBai;
     if($('lai'))$('lai').onclick=()=>{localStorage.removeItem(KEY);T=null;render()};
   }
 }
