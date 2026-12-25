@@ -1,8 +1,8 @@
-<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="style.css"><link rel="manifest" href="app-gv.json"><link rel="apple-touch-icon" href="icon-gv-192.png"><title>Trang giáo viên</title></head><body><h1>TYTest · Trang giáo viên</h1><main id="app"></main><script src="config.js"></script><script src="chung.js"></script><script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="style.css"><link rel="manifest" href="app-gv.json"><link rel="apple-touch-icon" href="icon-gv-192.png"><title>Trang giáo viên</title></head><body><h1>TYTest · Trang giáo viên</h1><main id="app"></main><script src="config.js"></script><script src="chung.js"></script><script async crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+<script async src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<script async src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="xuat.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
+<script async src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
 <script>
 let MOI={},MK='',D={lop:[],ky:[]},ID='';
 const app=$('app');
@@ -89,9 +89,10 @@ function caiDat(k){
 async function soan(k){
   const thieu=(k.raw.match(/h[a-z0-9]{8,}(?=\])/g)||[]).filter(id=>!HINH[id]);
   if(thieu.length)Object.assign(HINH,(await api('layHinh',{ids:thieu})).hinh);
-  app.innerHTML='<button id="ve">Quay lại</button><input id="ten" placeholder="Tên kì kiểm tra" value="'+esc(k.ten)+'"><select id="lop">'+D.lop.map(l=>'<option'+(l.ten===k.lop?' selected':'')+'>'+esc(l.ten)+'</option>').join('')+'</select><details><summary><b>⚙️ Cài đặt đề kiểm tra</b></summary>'+caiDat(k)+'</details><p>Tải file Word hoặc dán đề. Công thức viết dạng LaTeX giữa hai dấu $.</p><p><a href="mau_de.docx" download>Tải file đề mẫu (Word)</a></p><input id="f" type="file" accept=".docx,.txt"><label>Chèn hình vào vị trí con trỏ trong ô đề<input id="anh" type="file" accept="image/*"></label><textarea id="raw" placeholder="Câu 1. Nghiệm của $x^2=4$ là&#10;A. $x=2$&#10;*B. $x=\\pm 2$&#10;C. $x=4$&#10;D. $x=-2$">'+esc(k.raw)+'</textarea><button id="xem">Xem trước đề</button><div id="pv"></div>';
+  app.innerHTML='<button id="ve">Quay lại</button><input id="ten" placeholder="Tên kì kiểm tra" value="'+esc(k.ten)+'"><p>Chọn lớp thi (được chọn nhiều lớp)</p>'+D.lop.map(l=>'<label><input type="checkbox" name="lop" value="'+esc(l.ten)+'"'+((k.lops||[k.lop]).includes(l.ten)?' checked':'')+'>'+esc(l.ten)+'</label>').join('')+'<details><summary><b>⚙️ Cài đặt đề kiểm tra</b></summary>'+caiDat(k)+'</details><p>Tải file Word hoặc dán đề. Công thức viết dạng LaTeX giữa hai dấu $.</p><p><a href="mau_de.docx" download>Tải file đề mẫu (Word)</a></p><input id="f" type="file" accept=".docx,.txt"><label>Chèn hình vào vị trí con trỏ trong ô đề<input id="anh" type="file" accept="image/*"></label><textarea id="raw" placeholder="Câu 1. Nghiệm của $x^2=4$ là&#10;A. $x=2$&#10;*B. $x=\\pm 2$&#10;C. $x=4$&#10;D. $x=-2$">'+esc(k.raw)+'</textarea><button id="xem">Xem trước đề</button><div id="pv"></div>';
   $('ve').onclick=chinh;
-  $('f').onchange=async()=>{const f=$('f').files[0];if(!f)return;
+  $('f').onchange=async()=>{
+    if(!window.mammoth||!window.JSZip)return alert('Trang đang tải, đợi vài giây rồi chọn lại file.');const f=$('f').files[0];if(!f)return;
     if(f.name.endsWith('.docx')){
       const x=await (await JSZip.loadAsync(await f.arrayBuffer())).file('word/document.xml').async('string');
       if(/<wps:wsp|<wpg:wgp/.test(x))alert('File có hình vẽ bằng Shapes của Word. Loại hình này sẽ bị mất.\\nHãy chụp hình (Windows + Shift + S) rồi dùng nút Chèn hình.');
@@ -116,7 +117,8 @@ async function soan(k){
         if(n){if(!tong[t])return alert('Mở Cài đặt: có phần có câu hỏi nhưng tổng điểm bằng 0.');cong+=tong[t]}
       }
       if(!cong)return alert('Mở Cài đặt: tổng điểm đang bằng 0.');
-      const ky={xemDiem:$('xemDiem').checked,xemBai:$('xemBai').value,maxRoi:+$('maxRoi').value||0,khoaRoi:$('khoaRoi').checked,dongNop:$('dongNop').checked,moKhoa:$('moKhoa').value.trim(),tong,troY:$('troY').checked,phut:+$('phut').value||0,diem,id:k.id,ten:$('ten').value.trim(),lop:$('lop').value,raw:$('raw').value,cau};
+      const ky={xemDiem:$('xemDiem').checked,xemBai:$('xemBai').value,maxRoi:+$('maxRoi').value||0,khoaRoi:$('khoaRoi').checked,dongNop:$('dongNop').checked,moKhoa:$('moKhoa').value.trim(),tong,troY:$('troY').checked,phut:+$('phut').value||0,diem,id:k.id,ten:$('ten').value.trim(),lops:[...app.querySelectorAll('[name=lop]:checked')].map(x=>x.value),raw:$('raw').value,cau};
+      ky.lop=ky.lops.join(', ');
       if(!ky.ten||!ky.lop)return alert('Nhập tên kì kiểm tra và chọn lớp (tạo lớp trước).');
       for(const id of (JSON.stringify(cau).match(/h[a-z0-9]{8,}(?=\])/g)||[]))if(MOI[id]){
         if((await api('luuHinh',{id,data:HINH[id]})).loi)return;delete MOI[id]}

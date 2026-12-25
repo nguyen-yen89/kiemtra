@@ -1,4 +1,4 @@
-<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="style.css"><link rel="manifest" href="app-hs.json"><link rel="apple-touch-icon" href="icon-hs-192.png"><title>Kiểm tra tại lớp</title></head><body><h1>TYTest · Kiểm tra tại lớp</h1><main id="app"></main><script src="config.js"></script><script src="chung.js"></script><script crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
+<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="style.css"><link rel="manifest" href="app-hs.json"><link rel="apple-touch-icon" href="icon-hs-192.png"><title>Kiểm tra tại lớp</title></head><body><h1>TYTest · Kiểm tra tại lớp</h1><main id="app"></main><script src="config.js"></script><script src="chung.js"></script><script async crossorigin="anonymous" src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js"></script>
 <script>
 const app=$('app'),KEY='kt4';
 let T=null;try{T=JSON.parse(localStorage.getItem(KEY))}catch(e){}
@@ -30,9 +30,12 @@ async function xemBai(){
   const so=x=>String(x).replace('.',',');
   let h=r.diem===undefined?'<p>Giáo viên chưa cho xem điểm.</p>':'<h2>Điểm: '+so(r.diem)+' / '+so(r.tong)+'</h2>';
   if(r.nhan)h+='<p>'+esc(r.nhan)+'</p>';
+  if(r.cau)h+='<div style="display:flex;gap:.5rem"><button data-tab="0">Câu sai</button><button data-tab="1">Câu đúng</button></div>';
   (r.cau||[]).forEach((c,i)=>{
     const v=r.chon[i];
-    h+='<fieldset><p><b>Câu '+(i+1)+'.</b> '+hien(c.q)+'</p>';
+    const sach=x=>String(x===undefined?'':x).replace(/[$\s]/g,'').replace(',','.').toLowerCase();
+    const dung=c.t==='tl'?!!sach(v)&&(sach(v)===sach(c.k)||Number(sach(v))===Number(sach(c.k))):c.t==='ds'?c.k.every((k,j)=>v&&v[j]===(k?1:0)):v===c.k;
+    h+='<fieldset data-ok="'+(dung?1:0)+'"><p><b>Câu '+(i+1)+'.</b> '+hien(c.q)+'</p>';
     if(c.t==='tl'){
       const gon=x=>String(x===undefined?'':x).replace(/[$\s]/g,'').replace(',','.').toLowerCase();
       const ok=gon(v)&&(gon(v)===gon(c.k)||Number(gon(v))===Number(gon(c.k)));
@@ -46,15 +49,34 @@ async function xemBai(){
     h+='</fieldset>';
   });
   el.innerHTML=h;toan(el);
+  const nut=el.querySelectorAll('[data-tab]'),the=el.querySelectorAll('[data-ok]');
+  const chonTab=t=>{the.forEach(x=>x.style.display=x.dataset.ok===t?'':'none');
+    nut.forEach(b=>{b.style.opacity=b.dataset.tab===t?1:.45;b.textContent=(b.dataset.tab==='1'?'Câu đúng':'Câu sai')+' ('+[...the].filter(x=>x.dataset.ok===b.dataset.tab).length+')'})};
+  nut.forEach(b=>b.onclick=()=>chonTab(b.dataset.tab));if(nut.length)chonTab('0');
 }
 function ghiNhan(e){
   if(!T||T.pha!=='lam'||!e.target.name)return;
   const [i,j]=e.target.name.split('_'),x=e.target.value;
   if(j!==undefined)(T.chon[i]=T.chon[i]||{})[j]=+x;
   else T.chon[i]=e.target.type==='radio'?+x:x;
-  save();
+  save();veBang();
+}
+function daLam(i){const v=T.chon[i],c=T.de[i];return c.t==='ds'?!!v&&Object.keys(v).length===c.o.length:v!==undefined&&v!==''}
+// Khung số câu bên trái: xanh đã làm, trắng chưa làm, đỏ cần xem lại
+function veBang(){
+  let b=$('bang');
+  if(!T||T.pha!=='lam'||T.khoa){if(b)b.remove();document.body.style.paddingLeft='';return}
+  if(!b){b=document.createElement('nav');b.id='bang';b.setAttribute('aria-label','Danh sách câu');
+    b.style.cssText='position:fixed;left:0;top:0;bottom:0;width:3rem;overflow-y:auto;background:#fff;border-right:1px solid #bfd3cc;padding:.25rem;box-sizing:border-box;z-index:5';
+    document.body.appendChild(b)}
+  document.body.style.paddingLeft='3.6rem';
+  T.xem=T.xem||{};
+  b.innerHTML=T.thuTu.map((i,n)=>'<button data-n="'+n+'" style="padding:.35rem 0;border:1px solid #888;background:'+(T.xem[i]?'#d93025':daLam(i)?'#1e8e3e':'#fff')+';color:'+(T.xem[i]||daLam(i)?'#fff':'#12302a')+'">'+(n+1)+'</button>').join('');
+  b.querySelectorAll('button').forEach(x=>x.onclick=()=>$('c'+x.dataset.n).scrollIntoView({behavior:'smooth'}));
+  app.querySelectorAll('.xl').forEach(x=>{x.textContent=T.xem[x.dataset.i]?'Bỏ đánh dấu xem lại':'🚩 Xem lại';x.onclick=()=>{T.xem[x.dataset.i]=!T.xem[x.dataset.i];save();veBang()}});
 }
 function render(){
+  setTimeout(veBang,0);
   if(T&&T.hinh)HINH=T.hinh;
   if(!T){
     app.innerHTML='<input id="ma" inputmode="numeric" placeholder="Mã kì kiểm tra"><button id="tim">Tiếp tục</button><div id="chon"></div><p id="msg" class="warn"></p>';
@@ -64,17 +86,22 @@ function render(){
       $('chon').innerHTML='<p>'+esc(r.ten)+', lớp '+esc(r.lop)+'</p><select id="hs"><option value="">Chọn họ tên</option>'+r.hs.map(h=>'<option>'+esc(h)+'</option>').join('')+'</select><button id="vao">Đăng nhập</button>';
       $('vao').onclick=async()=>{
         const ten=$('hs').value;if(!ten)return;
-        const id=Date.now().toString(36)+Math.random().toString(36).slice(2,8);
-        $('vao').disabled=true;
+        // Giữ nguyên mã lượt làm cho cùng mã kì và tên, để bấm lại không bị báo trùng
+        const khoaTam='ktcho_'+ma+'_'+ten;
+        let id=null;try{id=localStorage.getItem(khoaTam)}catch(e){}
+        if(!id){id=Date.now().toString(36)+Math.random().toString(36).slice(2,8);try{localStorage.setItem(khoaTam,id)}catch(e){}}
+        $('vao').disabled=true;$('vao').textContent='Đang tải đề, vui lòng chờ...';$('msg').textContent='';
         const d=await goi({a:'vao',ma,ten,id});
-        if(d.loi){$('vao').disabled=false;return $('msg').textContent=d.loi}
+        if(d.loi){$('vao').disabled=false;$('vao').textContent='Đăng nhập';return $('msg').textContent=d.loi}
         T={id,ten,bai:r.ten,phut:d.phut,diem:d.diem,v:d.v,hinh:d.hinh,moKhoa:d.moKhoa,maxRoi:d.maxRoi,khoaRoi:d.khoaRoi,dongNop:d.dongNop,de:d.de,pha:'cho',chon:{},roi:0,thuTu:['mc','ds','tl'].flatMap(t=>{const g=d.de.map((c,i)=>i).filter(i=>(d.de[i].t||'mc')===t);return mix(g.length).map(x=>g[x])}),lc:d.de.map(c=>c.t==='ds'&&!d.troY?[...c.o.keys()]:mix(c.o.length))};save();render();
       };
     };
   }else if(T.pha==='cho'){
-    app.innerHTML='<h2>'+esc(T.bai)+'</h2><p>'+esc(T.ten)+', đề đã tải. Bật <b>chế độ máy bay</b>, tắt Wi-Fi rồi bấm bắt đầu. Không tải lại trang.</p><p><b>Quy định:</b> rời màn hình '+(T.maxRoi?'đến lần thứ '+T.maxRoi+' thì nộp bài':'không giới hạn số lần')+'; đóng trang '+(T.dongNop?'thì nộp bài':'thì bị khóa')+'.</p>'+(T.v===9?'<p>Phiên bản 9</p>':'<p class="warn">Máy chủ đang chạy Code.gs cũ. Báo giáo viên.</p>')+'<button id="bd">Bắt đầu làm bài</button><p id="msg" class="warn"></p>';
+    app.innerHTML='<h2>'+esc(T.bai)+'</h2><p>'+esc(T.ten)+', đề đã tải. Bật <b>chế độ máy bay</b>, tắt Wi-Fi rồi bấm bắt đầu. Không tải lại trang.</p><p><b>Quy định:</b> rời màn hình '+(T.maxRoi?'đến lần thứ '+T.maxRoi+' thì nộp bài':'không giới hạn số lần')+'; đóng trang '+(T.dongNop?'thì nộp bài':'thì bị khóa')+'.</p>'+(T.v===10?'<p>Phiên bản 10</p>':'<p class="warn">Máy chủ đang chạy Code.gs cũ. Báo giáo viên.</p>')+'<button id="bd">Bắt đầu làm bài</button><p id="msg" class="warn"></p>';
     $('bd').onclick=async()=>{
-      if(await online())return $('msg').textContent='Điện thoại vẫn còn mạng. Hãy tắt Wi-Fi và 4G.';
+      if(!window.MathJax.typesetPromise)return $('msg').textContent='Đang tải phần công thức. Giữ mạng, đợi vài giây rồi bấm lại.';
+      ban(true);const con=await online();ban(false);
+      if(con)return $('msg').textContent='Điện thoại vẫn còn mạng. Hãy tắt Wi-Fi và 4G.';
       T.pha='lam';giuSang();if(T.phut){T.con=T.phut*60000;T.het=Date.now()+T.con}save();render();
     };
   }else if(T.pha==='lam'&&T.khoa){
@@ -85,10 +112,10 @@ function render(){
       T.khoa=false;giuSang();save();render();
     };
   }else if(T.pha==='lam'){
-    app.innerHTML='<p id="gio" style="position:sticky;top:0;background:#fff3cd;padding:.5rem;font-weight:700"></p><p class="warn">Bật mạng lúc này sẽ bị khóa và nộp bài.</p><p id="canh" class="warn"></p>'+T.thuTu.map((i,n)=>(n&&(T.de[i].t||'mc')===(T.de[T.thuTu[n-1]].t||'mc')?'':'<h3>'+tenPhan(T.de[i].t||'mc')+'</h3>')+'<fieldset><p><b>Câu '+(n+1)+'.</b> '+hien(T.de[i].q)+'</p>'+oNhap(i)+'</fieldset>').join('')+'<button id="kt">Kết thúc bài</button>';
+    app.innerHTML='<p id="gio" style="position:sticky;top:0;background:#fff3cd;padding:.5rem;font-weight:700"></p><p class="warn">Bật mạng lúc này sẽ bị khóa và nộp bài.</p><p id="canh" class="warn"></p>'+T.thuTu.map((i,n)=>(n&&(T.de[i].t||'mc')===(T.de[T.thuTu[n-1]].t||'mc')?'':'<h3>'+tenPhan(T.de[i].t||'mc')+'</h3>')+'<fieldset id="c'+n+'" style="scroll-margin-top:3.5rem"><p><b>Câu '+(n+1)+'.</b> '+hien(T.de[i].q)+'</p>'+oNhap(i)+'<button class="xl" data-i="'+i+'" style="width:auto;background:#fff;color:#b3261e;border:1px solid #b3261e"></button></fieldset>').join('')+'<button id="kt">Kết thúc bài</button>';
     app.onchange=app.oninput=ghiNhan;
     let hoi=false;$('kt').onclick=()=>{if(!hoi){hoi=true;$('kt').textContent='Bấm lần nữa để khóa bài';return}xong('Hợp lệ')};
-    toan(app);dongHo();
+    toan(app);dongHo();veBang();
   }else{
     app.innerHTML='<h2>'+(T.tt==='Hợp lệ'?'Bài đã khóa':T.tt==='Hết giờ'?'Hết giờ, bài đã khóa':'Bài bị khóa. '+esc(T.tt))+'</h2><p>'+esc(T.ten)+'</p><p>'+(T.daGui?'Đã nộp cho giáo viên.</p><button id="xem">Xem điểm và bài làm</button><div id="kq"></div><button id="lai">Vào bài kiểm tra khác</button>':'Bật mạng và giữ trang này mở để nộp bài.</p>');
     if($('xem'))$('xem').onclick=xemBai;
