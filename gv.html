@@ -2,6 +2,7 @@
 <script async src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script async src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="xuat.js"></script>
+<script src="mathtype.js"></script>
 <script async src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
 <script>
 let MOI={},MK='',D={lop:[],ky:[]},ID='';
@@ -10,17 +11,31 @@ const api=async(a,x)=>{const r=await goi({a,mk:MK,...x});if(r.loi)alert(r.loi);r
 // Đọc đề: "Câu 1." rồi A. B. C. D.; đáp án đúng có dấu * phía trước hoặc dòng "Đáp án: B"
 function docDe(raw){
   const loi=[],cau=[];
+  raw=raw.replace(/\*(?=[a-d]\))/g,'⟦u⟧');
+  raw=raw.replace(/\n\s*-*\s*HẾT\s*-*[\s\S]*$/,'');
   raw.replace(/\r/g,'').replace(/^\s*PHẦN\s+[IVX\d]+\b.*$/gm,'').split(/^\s*Câu\s+\d+\s*[.:)]/im).slice(1).forEach((khoi,n)=>{
+    // Đúng/sai đánh dấu bằng gạch chân, hoặc chữ Đ/S cuối mỗi ý
+    let cham=null;
+    const gach=khoi.split(/(?:^|\s)(?=(?:⟦u⟧)?\s*[a-d]\))/);
+    if(/(^|\s)(⟦u⟧)?\s*a\)/.test(khoi)&&!/Đáp án/i.test(khoi)){
+      const cuoi=/[\s(\[]+(Đ|S|Đúng|Sai)[)\].]*\s*$/;
+      const y4=gach.filter(t=>/^(⟦u⟧)?\s*[a-d]\)/.test(t));
+      if(y4.length===4){
+        cham=y4.some(t=>cuoi.test(t))?y4.map(t=>/^Đ/.test((t.match(cuoi)||[])[1]||'S')):y4.map(t=>/^⟦u⟧|^\s*[a-d]\)\s*⟦u⟧/.test(t));
+        khoi=gach.map(t=>/^(⟦u⟧)?\s*[a-d]\)/.test(t)?t.replace(cuoi,''):t).join('\n');
+      }
+    }else khoi=khoi.replace(/⟦u⟧\s*(?=[A-D]\s*[.)])/g,'*');
+    khoi=khoi.replace(/⟦u⟧/g,'').replace(/\*\s*\*+/g,'*');
     const ds=khoi.match(/Đáp án\s*:\s*((?:a\s*[).:-]?\s*[ĐS])[\s\S]*)$/i);
     const y=(ds?khoi.slice(0,ds.index):khoi).split(/(?:^|\s)([a-d])\)\s*/);
     if(y.length===9&&y[1]+y[3]+y[5]+y[7]==='abcd'){
-      const k=ds?[...ds[1].toUpperCase().matchAll(/[A-D]\s*[).:-]?\s*([ĐS])/g)].map(m=>m[1]==='Đ'):[];
+      const k=cham?cham:ds?[...ds[1].toUpperCase().matchAll(/[A-D]\s*[).:-]?\s*([ĐS])/g)].map(m=>m[1]==='Đ'):[];
       if(k.length!==4)loi.push('Câu '+(n+1)+': ghi "Đáp án: a Đ, b S, c Đ, d S".');
       cau.push({t:'ds',q:y[0].trim(),o:[y[2],y[4],y[6],y[8]].map(x=>x.trim()),k});return;
     }
-    const tl=khoi.match(/^\s*Đáp án\s*:\s*(.+?)\s*$/im);
-    if(tl&&!/^[A-D]$/i.test(tl[1])&&!/(^|\s)\*?A[.)]/m.test(khoi)){
-      cau.push({t:'tl',q:khoi.replace(tl[0],'').trim(),o:[],k:tl[1]});return;
+    const tl=khoi.match(/^\s*(?:Đáp án|Đáp số|Trả lời|KQ|Kết quả)\s*:\s*(.+?)\s*$/im);
+    if(tl&&!/^[A-D]$/i.test(tl[1])&&!/(^|\t| {2,})\s*\*?B[.)]/m.test(khoi)){
+      cau.push({t:'tl',q:khoi.replace(tl[0],'').trim(),o:[],k:tl[1].replace(/\$/g,'').replace(/\.$/,'')});return;
     }
     let dap='';
     khoi=khoi.replace(/^\s*Đáp án\s*:\s*([A-D])\s*$/im,(m,c)=>{dap=c.toUpperCase();return ''});
@@ -49,15 +64,18 @@ async function themHinh(src){
   const id='h'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
   HINH[id]=data;MOI[id]=1;return '[hinh:'+id+']';
 }
-async function docWord(buf){
+async function docWord(goc){
   let hong=0;
+  const {buf,loi}=await chuanBiWord(goc);
+  if(loi)alert(loi+' công thức MathType chưa đọc được. Tìm chữ "chưa đọc được" trong ô đề để sửa.');
   const r=await mammoth.convertToHtml({arrayBuffer:buf},{convertImage:mammoth.images.imgElement(async im=>{
     const m=await themHinh('data:'+im.contentType+';base64,'+await im.read('base64'));
     if(!m)hong++;return {src:m||'[hình không đọc được]'};
   })});
   const h=r.value.replace(/<img[^>]*src="([^"]*)"[^>]*>/g,'\n$1\n').replace(/<\/(p|h\d|li|tr)>|<br\s*\/?>/g,'\n').replace(/<\/(td|th)>/g,'  ');
   if(hong)alert(hong+' hình dạng WMF/EMF không đọc được. Hãy chụp hình đó (Windows + Shift + S), lưu thành ảnh rồi dùng nút Chèn hình.');
-  return new DOMParser().parseFromString(h,'text/html').body.textContent.replace(/\n\s*\n/g,'\n');
+  return new DOMParser().parseFromString(h,'text/html').body.textContent.replace(/\n\s*\n/g,'\n')
+    .replace(/(⟦u⟧\s*)+(?=[A-Da-d]\s*[.)])/g,'*').replace(/⟦u⟧/g,'');
 }
 function dangNhap(){
   app.innerHTML='<input id="mk" type="password" placeholder="Mật khẩu giáo viên"><button id="vao">Vào trang quản lý</button>';
@@ -84,7 +102,7 @@ function chinh(){
 }
 function caiDat(k){
   const t=k.tong||{mc:3,ds:4,tl:3},deu=k.diem&&k.diem.cachDs==='deu';
-  return '<label>Thời gian làm bài (phút, 0 là không giới hạn)<input id="phut" type="number" min="0" value="'+(k.phut===undefined?45:k.phut)+'"></label>'+[['mc','Tổng điểm phần trắc nghiệm'],['ds','Tổng điểm phần đúng/sai'],['tl','Tổng điểm phần trả lời ngắn']].map(x=>'<label>'+x[1]+'<input id="t_'+x[0]+'" type="number" min="0" step="0.25" value="'+t[x[0]]+'"></label>').join('')+'<label>Mã mở khóa khi học sinh bị tắt trang (giữ kín)<input id="moKhoa" inputmode="numeric" value="'+esc(k.moKhoa||String(Math.floor(1000+Math.random()*9000)))+'"></label><label>Rời màn hình đến lần thứ mấy thì nộp bài (0 là không giới hạn)<input id="maxRoi" type="number" min="0" value="'+(k.maxRoi===undefined?3:k.maxRoi)+'"></label><label><input id="khoaRoi" type="checkbox"'+(k.khoaRoi===false?'':' checked')+'>Chưa đến giới hạn: khóa màn hình, chờ mã giáo viên</label><label><input id="dongNop" type="checkbox"'+(k.dongNop===false?'':' checked')+'>Đóng trang hoặc tải lại: nộp bài luôn (chống tắt tab để mở mạng)</label><label><input id="xemDiem" type="checkbox"'+(k.xemDiem===false?'':' checked')+'>Cho học sinh xem điểm sau khi nộp</label><label>Cho học sinh xem lại bài và đáp án<select id="xemBai">'+[['khong','Không cho xem'],['ngay','Ngay sau khi nộp'],['tatca','Khi cả lớp đã nộp']].map(x=>'<option value="'+x[0]+'"'+((k.xemBai||'tatca')===x[0]?' selected':'')+'>'+x[1]+'</option>').join('')+'</select></label><p>Cách tính câu đúng/sai</p><label><input type="radio" name="cach" value="bo"'+(deu?'':' checked')+'>Theo Bộ GD&amp;ĐT (đúng 1, 2, 3, 4 ý được 10%, 25%, 50%, 100%)</label><label><input type="radio" name="cach" value="deu"'+(deu?' checked':'')+'>Chia đều cho các ý</label><label><input id="troY" type="checkbox"'+(k.troY?' checked':'')+'>Trộn thứ tự ý a, b, c, d</label>';
+  return '<label>Thời gian làm bài (phút, 0 là không giới hạn)<input id="phut" type="number" min="0" value="'+(k.phut===undefined?45:k.phut)+'"></label>'+[['mc','Tổng điểm phần trắc nghiệm'],['ds','Tổng điểm phần đúng/sai'],['tl','Tổng điểm phần trả lời ngắn']].map(x=>'<label>'+x[1]+'<input id="t_'+x[0]+'" type="number" min="0" step="0.25" value="'+t[x[0]]+'"></label>').join('')+'<label>Mã mở khóa khi học sinh bị tắt trang (giữ kín)<input id="moKhoa" inputmode="numeric" value="'+esc(k.moKhoa||String(Math.floor(1000+Math.random()*9000)))+'"></label><label>Rời màn hình đến lần thứ mấy thì nộp bài (0 là không giới hạn)<input id="maxRoi" type="number" min="0" value="'+(k.maxRoi===undefined?3:k.maxRoi)+'"></label><label><input id="khoaRoi" type="checkbox"'+(k.khoaRoi===false?'':' checked')+'>Chưa đến giới hạn: khóa màn hình, chờ mã giáo viên</label><label><input id="dongNop" type="checkbox"'+(k.dongNop===false?'':' checked')+'>Đóng trang hoặc tải lại: nộp bài luôn (chống tắt tab để mở mạng)</label><label><input id="xemDiem" type="checkbox"'+(k.xemDiem===false?'':' checked')+'>Cho học sinh xem điểm sau khi nộp</label><label>Cho học sinh xem lại bài và đáp án<select id="xemBai">'+[['khong','Không cho xem'],['ngay','Ngay sau khi nộp'],['tatca','Khi cả lớp đã nộp']].map(x=>'<option value="'+x[0]+'"'+((k.xemBai||'tatca')===x[0]?' selected':'')+'>'+x[1]+'</option>').join('')+'</select></label><label>Số lần làm bài của mỗi học sinh (1: lấy điểm; nhiều hơn: ôn tập; 0: không giới hạn)<input id="soLan" type="number" min="0" value="'+(k.soLan===undefined?1:k.soLan)+'"></label><p>Cách tính câu đúng/sai</p><label><input type="radio" name="cach" value="bo"'+(deu?'':' checked')+'>Theo Bộ GD&amp;ĐT (đúng 1, 2, 3, 4 ý được 10%, 25%, 50%, 100%)</label><label><input type="radio" name="cach" value="deu"'+(deu?' checked':'')+'>Chia đều cho các ý</label><label><input id="troY" type="checkbox"'+(k.troY?' checked':'')+'>Trộn thứ tự ý a, b, c, d</label>';
 }
 async function soan(k){
   const thieu=(k.raw.match(/h[a-z0-9]{8,}(?=\])/g)||[]).filter(id=>!HINH[id]);
@@ -96,7 +114,7 @@ async function soan(k){
     if(f.name.endsWith('.docx')){
       const x=await (await JSZip.loadAsync(await f.arrayBuffer())).file('word/document.xml').async('string');
       if(/<wps:wsp|<wpg:wgp/.test(x))alert('File có hình vẽ bằng Shapes của Word. Loại hình này sẽ bị mất.\\nHãy chụp hình (Windows + Shift + S) rồi dùng nút Chèn hình.');
-      if(/Equation\.|<m:oMath/.test(x))alert('File còn công thức dạng MathType hoặc Equation chưa đổi sang LaTeX, các công thức này sẽ bị mất.\nVới MathType: trong Word bôi đen toàn bộ, bấm Alt + \\ , lưu rồi tải lại.');
+      if(/<m:oMath/.test(x))alert('File có công thức Equation của Word, loại này sẽ bị mất. Hãy đổi sang MathType.');
     }
     $('raw').value=f.name.endsWith('.docx')?await docWord(await f.arrayBuffer()):await f.text();$('pv').innerHTML=''};
   $('anh').onchange=async()=>{const f=$('anh').files[0];if(!f)return;
@@ -117,7 +135,7 @@ async function soan(k){
         if(n){if(!tong[t])return alert('Mở Cài đặt: có phần có câu hỏi nhưng tổng điểm bằng 0.');cong+=tong[t]}
       }
       if(!cong)return alert('Mở Cài đặt: tổng điểm đang bằng 0.');
-      const ky={xemDiem:$('xemDiem').checked,xemBai:$('xemBai').value,maxRoi:+$('maxRoi').value||0,khoaRoi:$('khoaRoi').checked,dongNop:$('dongNop').checked,moKhoa:$('moKhoa').value.trim(),tong,troY:$('troY').checked,phut:+$('phut').value||0,diem,id:k.id,ten:$('ten').value.trim(),lops:[...app.querySelectorAll('[name=lop]:checked')].map(x=>x.value),raw:$('raw').value,cau};
+      const ky={soLan:$('soLan').value===''?1:Math.max(0,Math.floor(+$('soLan').value)),xemDiem:$('xemDiem').checked,xemBai:$('xemBai').value,maxRoi:+$('maxRoi').value||0,khoaRoi:$('khoaRoi').checked,dongNop:$('dongNop').checked,moKhoa:$('moKhoa').value.trim(),tong,troY:$('troY').checked,phut:+$('phut').value||0,diem,id:k.id,ten:$('ten').value.trim(),lops:[...app.querySelectorAll('[name=lop]:checked')].map(x=>x.value),raw:$('raw').value,cau};
       ky.lop=ky.lops.join(', ');
       if(!ky.ten||!ky.lop)return alert('Nhập tên kì kiểm tra và chọn lớp (tạo lớp trước).');
       for(const id of (JSON.stringify(cau).match(/h[a-z0-9]{8,}(?=\])/g)||[]))if(MOI[id]){
@@ -131,7 +149,7 @@ async function soan(k){
 }
 async function ketQua(k){
   const r=await api('ketQua',{id:k.id});if(r.loi)return;
-  $('kq').innerHTML='<section class="bang"><h3>'+esc(k.ten)+'</h3><button id="tai">Tải bảng điểm (Excel)</button><table><tr><th>Họ tên</th><th>Trạng thái</th><th>Điểm</th><th>Rời màn hình</th><th>Mở lại trang</th><th></th></tr>'+r.ds.map((x,i)=>'<tr><td>'+esc(x.ten)+'</td><td>'+esc(x.tt)+'</td><td>'+x.diem+'</td><td>'+x.roi+'</td><td>'+(x.moLai===undefined?'':x.moLai)+'</td><td>'+(x.tt==='Chưa vào'?'':'<button data-x="'+i+'">Cho làm lại</button>')+'</td></tr>').join('')+'</table></section>';
+  $('kq').innerHTML='<section class="bang"><h3>'+esc(k.ten)+'</h3><button id="tai">Tải bảng điểm (Excel)</button><table><tr><th>Họ tên</th><th>Trạng thái</th><th>Số lần làm</th><th>Điểm</th><th>Rời màn hình</th><th>Mở lại trang</th><th></th></tr>'+r.ds.map((x,i)=>'<tr><td>'+esc(x.ten)+'</td><td>'+esc(x.tt)+'</td><td>'+(x.lan||'')+'</td><td>'+x.diem+'</td><td>'+x.roi+'</td><td>'+(x.moLai===undefined?'':x.moLai)+'</td><td>'+(x.tt==='Chưa vào'?'':'<button data-x="'+i+'">Cho làm lại</button>')+'</td></tr>').join('')+'</table></section>';
   $('tai').onclick=()=>taiBangDiem(k,r);
   $('kq').querySelectorAll('[data-x]').forEach(b=>b.onclick=async()=>{await api('lamLai',{id:k.id,ten:r.ds[b.dataset.x].ten});ketQua(k)});
 }
