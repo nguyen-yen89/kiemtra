@@ -5,9 +5,9 @@
 <script src="mathtype.js"></script>
 <script async src="https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js"></script>
 <script>
-let MOI={},MK='',D={lop:[],ky:[]},ID='';
+let MOI={},U='admin',MK='',D={lop:[],ky:[]},ID='';
 const app=$('app');
-const api=async(a,x)=>{const r=await goi({a,mk:MK,...x});if(r.loi)alert(r.loi);return r};
+const api=async(a,x)=>{const r=await goi({a,u:U,mk:MK,...x});if(r.loi)alert(r.loi);return r};
 // Đọc đề: "Câu 1." rồi A. B. C. D.; đáp án đúng có dấu * phía trước hoặc dòng "Đáp án: B"
 function docDe(raw){
   const loi=[],cau=[];
@@ -78,12 +78,12 @@ async function docWord(goc){
     .replace(/(⟦u⟧\s*)+(?=[A-Da-d]\s*[.)])/g,'*').replace(/⟦u⟧/g,'');
 }
 function dangNhap(){
-  app.innerHTML='<input id="mk" type="password" placeholder="Mật khẩu giáo viên"><button id="vao">Vào trang quản lý</button>';
-  $('vao').onclick=async()=>{MK=$('mk').value;await tai()};
+  app.innerHTML='<input id="u" placeholder="Tên đăng nhập (chủ phần mềm gõ admin)" autocomplete="username"><input id="mk" type="password" placeholder="Mật khẩu giáo viên"><button id="vao">Vào trang quản lý</button>';
+  $('vao').onclick=async()=>{U=$('u').value.trim().toLowerCase()||'admin';MK=$('mk').value;await tai()};
 }
 async function tai(){const r=await api('ds');if(!r.loi){D=r;chinh()}}
 function chinh(){
-  app.innerHTML='<section><h2>Danh sách lớp</h2><button id="mau">Tải file Excel mẫu</button><label>Chọn file danh sách đã điền<input id="fl" type="file" accept=".xlsx"></label><input id="tl" placeholder="Tên lớp, ví dụ 10A1"><textarea id="hs" placeholder="Dán cột họ tên từ Excel, mỗi em một dòng"></textarea><button id="ll">Lưu lớp</button><p>Đã có: '+esc(D.lop.map(l=>l.ten+' ('+l.hs.length+')').join(', ')||'chưa có')+'</p></section><section><h2>Kì kiểm tra</h2><button id="moi">Tạo kì kiểm tra</button>'+D.ky.map((k,i)=>'<p><b>'+esc(k.ten)+'</b>, lớp '+esc(k.lop)+(k.ma?', mã <b>'+k.ma+'</b>':', bản nháp')+(k.moKhoa?', mã mở khóa <b>'+esc(k.moKhoa)+'</b>':'')+'<button data-s="'+i+'">Sửa đề</button>'+(k.ma?'<button data-k="'+i+'">Xem kết quả</button>':'')+'<button data-d="'+i+'" style="background:#b3261e">Xóa kì kiểm tra</button>'+'</p>').join('')+'</section><div id="kq"></div>';
+  app.innerHTML='<section><h2>Danh sách lớp</h2><button id="mau">Tải file Excel mẫu</button><label>Chọn file danh sách đã điền<input id="fl" type="file" accept=".xlsx"></label><input id="tl" placeholder="Tên lớp, ví dụ 10A1"><textarea id="hs" placeholder="Dán cột họ tên từ Excel, mỗi em một dòng"></textarea><button id="ll">Lưu lớp</button><p>Đã có: '+esc(D.lop.map(l=>l.ten+(D.admin&&(l.chu||'admin')!=='admin'?' - '+l.chu:'')+' ('+l.hs.length+')').join(', ')||'chưa có')+'</p></section><section><h2>Kì kiểm tra</h2><button id="moi">Tạo kì kiểm tra</button>'+D.ky.map((k,i)=>'<p><b>'+esc(k.ten)+'</b>, lớp '+esc(k.lop)+(D.admin?', GV: '+esc(k.chu||'admin'):'')+(k.ma?', mã <b>'+k.ma+'</b>':', bản nháp')+(k.moKhoa?', mã mở khóa <b>'+esc(k.moKhoa)+'</b>':'')+'<button data-s="'+i+'">Sửa đề</button>'+(k.ma?'<button data-k="'+i+'">Xem kết quả</button>':'')+'<button data-d="'+i+'" style="background:#b3261e">Xóa kì kiểm tra</button>'+'</p>').join('')+'</section><div id="kq"></div>';
   $('mau').onclick=taiMau;
   $('fl').onchange=async()=>{const r=await docDanhSach($('fl').files[0]);
     if(!r.hs.length)return alert('Không thấy cột "Họ và tên" hoặc danh sách trống.');
@@ -107,7 +107,7 @@ function caiDat(k){
 async function soan(k){
   const thieu=(k.raw.match(/h[a-z0-9]{8,}(?=\])/g)||[]).filter(id=>!HINH[id]);
   if(thieu.length)Object.assign(HINH,(await api('layHinh',{ids:thieu})).hinh);
-  app.innerHTML='<button id="ve">Quay lại</button><input id="ten" placeholder="Tên kì kiểm tra" value="'+esc(k.ten)+'"><p>Chọn lớp thi (được chọn nhiều lớp)</p>'+D.lop.map(l=>'<label><input type="checkbox" name="lop" value="'+esc(l.ten)+'"'+((k.lops||[k.lop]).includes(l.ten)?' checked':'')+'>'+esc(l.ten)+'</label>').join('')+'<details><summary><b>⚙️ Cài đặt đề kiểm tra</b></summary>'+caiDat(k)+'</details><p>Tải file Word hoặc dán đề. Công thức viết dạng LaTeX giữa hai dấu $.</p><p><a href="mau_de.docx" download>Tải file đề mẫu (Word)</a></p><input id="f" type="file" accept=".docx,.txt"><label>Chèn hình vào vị trí con trỏ trong ô đề<input id="anh" type="file" accept="image/*"></label><textarea id="raw" placeholder="Câu 1. Nghiệm của $x^2=4$ là&#10;A. $x=2$&#10;*B. $x=\\pm 2$&#10;C. $x=4$&#10;D. $x=-2$">'+esc(k.raw)+'</textarea><button id="xem">Xem trước đề</button><div id="pv"></div>';
+  app.innerHTML='<button id="ve">Quay lại</button><input id="ten" placeholder="Tên kì kiểm tra" value="'+esc(k.ten)+'"><p>Chọn lớp thi (được chọn nhiều lớp)</p>'+D.lop.filter(l=>(l.chu||'admin')===(k.chu||D.me)).map(l=>'<label><input type="checkbox" name="lop" value="'+esc(l.ten)+'"'+((k.lops||[k.lop]).includes(l.ten)?' checked':'')+'>'+esc(l.ten)+'</label>').join('')+'<details><summary><b>⚙️ Cài đặt đề kiểm tra</b></summary>'+caiDat(k)+'</details><p>Tải file Word hoặc dán đề. Công thức viết dạng LaTeX giữa hai dấu $.</p><p><a href="mau_de.docx" download>Tải file đề mẫu (Word)</a></p><input id="f" type="file" accept=".docx,.txt"><label>Chèn hình vào vị trí con trỏ trong ô đề<input id="anh" type="file" accept="image/*"></label><textarea id="raw" placeholder="Câu 1. Nghiệm của $x^2=4$ là&#10;A. $x=2$&#10;*B. $x=\\pm 2$&#10;C. $x=4$&#10;D. $x=-2$">'+esc(k.raw)+'</textarea><button id="xem">Xem trước đề</button><div id="pv"></div>';
   $('ve').onclick=chinh;
   $('f').onchange=async()=>{
     if(!window.mammoth||!window.JSZip)return alert('Trang đang tải, đợi vài giây rồi chọn lại file.');const f=$('f').files[0];if(!f)return;
@@ -152,6 +152,23 @@ async function ketQua(k){
   $('kq').innerHTML='<section class="bang"><h3>'+esc(k.ten)+'</h3><button id="tai">Tải bảng điểm (Excel)</button><table><tr><th>Họ tên</th><th>Trạng thái</th><th>Số lần làm</th><th>Điểm</th><th>Rời màn hình</th><th>Mở lại trang</th><th></th></tr>'+r.ds.map((x,i)=>'<tr><td>'+esc(x.ten)+'</td><td>'+esc(x.tt)+'</td><td>'+(x.lan||'')+'</td><td>'+x.diem+'</td><td>'+x.roi+'</td><td>'+(x.moLai===undefined?'':x.moLai)+'</td><td>'+(x.tt==='Chưa vào'?'':'<button data-x="'+i+'">Cho làm lại</button>')+'</td></tr>').join('')+'</table></section>';
   $('tai').onclick=()=>taiBangDiem(k,r);
   $('kq').querySelectorAll('[data-x]').forEach(b=>b.onclick=async()=>{await api('lamLai',{id:k.id,ten:r.ds[b.dataset.x].ten});ketQua(k)});
+}
+// Phần tài khoản nằm dưới màn hình chính
+const chinhGoc=chinh;
+chinh=function(){
+  chinhGoc();
+  if(D.admin)taiKhoan();else{
+    app.insertAdjacentHTML('beforeend','<details><summary><b>Đổi mật khẩu</b></summary><input id="moi" type="password" placeholder="Mật khẩu mới (từ 6 ký tự)" autocomplete="new-password"><button id="doi">Đổi mật khẩu</button></details>');
+    $('doi').onclick=async()=>{const moi=$('moi').value;if(!(await api('doiMK',{moi})).loi){MK=moi;$('moi').value='';alert('Đã đổi mật khẩu.')}};
+  }
+};
+async function taiKhoan(){
+  app.insertAdjacentHTML('beforeend','<details id="qltk"><summary><b>👥 Tài khoản giáo viên</b></summary><input id="tk" placeholder="Tên đăng nhập, ví dụ: thaynam" autocomplete="off"><input id="hoten" placeholder="Họ tên giáo viên"><input id="mkm" type="password" placeholder="Mật khẩu (từ 6 ký tự)" autocomplete="new-password"><button id="ltk">Tạo mới hoặc đặt lại mật khẩu</button><div id="dstk"></div></details>');
+  const ve=async()=>{const r=await api('dsTK');if(r.loi)return;
+    $('dstk').innerHTML=r.tk.map((x,i)=>'<p><b>'+esc(x.u)+'</b> · '+esc(x.ten)+(x.khoa?' (đã khóa)':'')+'<button data-i="'+i+'">'+(x.khoa?'Mở khóa':'Khóa tài khoản')+'</button></p>').join('')||'<p>Chưa có tài khoản.</p>';
+    $('dstk').querySelectorAll('[data-i]').forEach(b=>b.onclick=async()=>{await api('khoaTK',{tk:r.tk[b.dataset.i].u});ve()})};
+  $('ltk').onclick=async()=>{if(!(await api('luuTK',{tk:$('tk').value,ten:$('hoten').value,moi:$('mkm').value})).loi){alert('Đã lưu tài khoản.');$('tk').value=$('hoten').value=$('mkm').value='';ve()}};
+  $('qltk').ontoggle=()=>{if($('qltk').open)ve()};
 }
 dangNhap();
 </script></body></html>
